@@ -62,6 +62,10 @@ const resources=new Map([
   ['hair-solver/mesh_to_groom.wasm','74add5e476fb62733bdff0c3e9721c280858439fa4686fb19093a646721764df'],
   ['hair-solver/mesh_to_groom_64.wasm','ea489f48bccc491948b389d21606f03d69b3e46e3dce0e6dfa5b3e1a57b52ad2']
 ])
+// Project-authored desktop shell icon (required by HumanoitStudio.csproj).
+const reviewedBinaries=new Map([
+  ['desktop/HumanoitStudio/app.ico','f2e834d497d9de5f9083d1d6bcfa53059052836bc4ac266deef5c31035a8da51']
+])
 // Only these reviewed images belong in the source docs. They are never
 // public/ assets or Companion inputs. A replacement needs a fresh review.
 const guideImages=new Map([
@@ -92,7 +96,7 @@ function inspect(name,bytes,asset){
   const hash=sha(bytes)
   if(hashes.has(hash)||dependencies.get(bytes.length)?.has(sha(bytes,'sha1')))
     unsafe.add('Private package content · '+name)
-  if(guideImages.get(name)===hash)return hash
+  if(guideImages.get(name)===hash||reviewedBinaries.get(name)===hash)return hash
   if(asset&&publicFiles.has(asset)){
     const expected=sourceHashes.get('public/'+asset)??resources.get(asset)
     if(expected&&expected!==hash)unsafe.add('Changed public asset · '+name)

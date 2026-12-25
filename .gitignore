@@ -174,13 +174,6 @@ leg-widths.json
 *.npy
 *.npz
 
-!/docs/发型模板图/
-!/docs/发型模板图/*.jpg
-!/public/hair-templates/
-!/public/hair-templates/*.jpg
-!/public/thumbs/
-!/public/thumbs/**/*.webp
-!/public/thumbs/**/*.jpg
 !/public/thumbs/bodies/anime.webp
 !/public/thumbs/faces/anime.webp
 !/public/thumbs/faces/neutral.webp
