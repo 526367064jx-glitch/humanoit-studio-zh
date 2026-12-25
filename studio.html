@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="color-scheme" content="dark">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#16130f">
+<title>人偶工坊 · Humanoit Studio</title>
+<link rel="icon" type="image/png" sizes="64x64" href="./humanoit-favicon.png">
+<link rel="stylesheet" href="./src/studio-app/style.css">
+</head>
+<body>
+<div id="studio" class="loading">
+  <header id="topbar">
+    <div class="brand">
+      <img src="./humanoit.png" width="30" height="30" alt="">
+      <div class="brand-text">
+        <strong data-i18n="appName">人偶工坊</strong>
+        <span data-i18n="appSub">本地人偶设计与导出工作台</span>
+      </div>
+    </div>
+    <!-- 顶栏 AI 对话框：输入要求 / 附加图片 / 语音输入，经 API 思考后直接调整人偶 -->
+    <form id="askbar" autocomplete="off">
+      <input id="ask-input" type="text" data-i18n-placeholder="askPlaceholder" placeholder="告诉 AI：例如「把体型调成高挑纤瘦、脸型偏长」「换成法式大波浪」…" aria-label="向 AI 描述你想要的人偶调整">
+      <input id="ask-file" type="file" accept="image/*" hidden>
+      <button type="button" id="ask-image" class="ask-btn" data-i18n-title="askImageTip" title="附加一张图片，让 AI 估算体型与脸型"><span data-i18n="askImage">图片</span></button>
+      <button type="button" id="ask-voice" class="ask-btn" data-i18n-title="askVoiceTip" title="语音输入（需联网与麦克风权限）"><span data-i18n="askVoice">语音</span></button>
+      <span id="ask-thumb" hidden><img alt="已附加的图片"><button type="button" id="ask-thumb-x" data-i18n-title="askImageRemove" title="移除图片">×</button></span>
+      <button type="submit" id="ask-send" class="tb primary"><span data-i18n="askSend">发送</span></button>
+    </form>
+    <div class="top-actions">
+      <div class="group">
+        <button id="btn-undo" class="tb" data-i18n-title="undo" title="撤销"><span data-i18n="undo">撤销</span></button>
+        <button id="btn-redo" class="tb" data-i18n-title="redo" title="重做"><span data-i18n="redo">重做</span></button>
+        <button id="btn-save" class="tb" data-i18n-title="save" title="保存项目"><span data-i18n="save">保存</span></button>
+      </div>
+      <div class="group">
+        <button id="btn-export" class="tb primary" data-i18n-title="exportImage" title="导出图片"><span data-i18n="exportImage">导出图片</span></button>
+        <button id="btn-record" class="tb" data-i18n-title="recordVideo" title="录制视频"><span data-i18n="recordVideo">录制视频</span></button>
+      </div>
+      <div class="group">
+        <button id="btn-sculpt" class="tb accent" data-i18n-title="sculptTip" title="自由微调头颈、胸、腰腹、臀胯、腿、脸与手臂"><span data-i18n="sculptBtn">细节塑形</span></button>
+        <button id="btn-cloth-grab" class="tb" data-i18n-title="clothGrabTip" title="直接拖拽衣服或丝袜：按住向后拉会拉伸变形，松手自然回弹；按住 Shift 松手可固定"><span data-i18n="clothGrabBtn">拖拽服装</span></button>
+        <button id="btn-cloth-sway" class="tb" data-i18n-title="clothSwayTip" title="让人偶轻轻摆动，衣服、裙摆与丝袜随动作惯性晃动、自然回摆"><span data-i18n="clothSwayBtn">动感人偶</span></button>
+      <button id="btn-cloth" class="tb accent" data-i18n-title="clothTip" title="浏览 8 大类 32 套内置真实服装搭配"><span data-i18n="clothBtn">服装库</span></button>
+        <button id="btn-salon" class="tb accent" data-i18n-title="salonTip" title="浏览 343 款离线真实发丝发型"><span data-i18n="salonBtn">真实发型库</span></button>
+        <button id="btn-ai" class="tb accent" data-i18n-title="aiTip" title="打开 AI 助手对话框"><span data-i18n="aiAssistant">AI 助手</span></button>
+        <button id="btn-library" class="tb" data-i18n-title="libraryTip" title="显示或隐藏模板库"><span data-i18n="library">模板库</span></button>
+        <button id="btn-settings" class="tb" data-i18n-title="settings" title="设置"><span data-i18n="settings">设置</span></button>
+      </div>
+    </div>
+  </header>
+
+  <section id="attributes" aria-label="体型与脸型属性">
+    <div class="attr-head">
+      <span class="dot"></span><span data-i18n="attributes">实时属性</span>
+      <span class="attr-hint" data-i18n="attrHint">拖动滑块或点 − / + 微调，松手即应用，可撤销</span>
+    </div>
+    <div id="attr-sliders"></div>
+    <div class="attr-actions">
+      <span class="view-hint" data-i18n="viewHint">左键平移 · 右键拖动旋转三维视角 · 滚轮缩放</span>
+      <button id="btn-reset-view" class="mini" data-i18n="resetView">重置视角</button>
+      <button id="btn-front-view" class="mini" data-i18n="frontView">正面</button>
+    </div>
+  </section>
+
+  <main id="work">
+    <section id="editor-wrap">
+      <div id="editor-loading">
+        <div class="spinner"></div>
+        <strong data-i18n="loadingTitle">正在准备人偶工坊…</strong>
+        <span data-i18n="loadingSub">首次加载需要几秒钟，正在读取本地角色数据</span>
+      </div>
+      <!-- 左下角：导入说明 / 导入素材 / 人物状态导出与导入 -->
+      <div id="corner-panel" class="corner-panel">
+        <div id="corner-help" class="corner-help" hidden>
+          <div class="corner-help-head">
+            <strong data-i18n="importHelpTitle">导入说明</strong>
+            <button id="corner-help-x" type="button" class="corner-help-x" aria-label="关闭">×</button>
+          </div>
+          <p data-i18n="importHelpIntro">支持导入以下本地文件（都在本机处理，不会上传网络）：</p>
+          <ul class="corner-help-list">
+            <li data-i18n="importHelp1">· 工程包：.humanoit / .zip —— 完整人物状态，含体型、脸型、发型、服装与全部资产</li>
+            <li data-i18n="importHelp2">· 人物数据：.json / .dna / .body / .face / .bin / .hazel 等旧版人物或身体数据</li>
+            <li data-i18n="importHelp3">· 模型网格：.glb / .obj —— 可贴合身体或作为自定义网格（MetaHuman 模式）</li>
+            <li data-i18n="importHelp4">· 发型：.hair —— 真实发丝发型，130 MB 以内（MetaHuman 模式）</li>
+          </ul>
+          <p class="corner-help-tip" data-i18n="importHelpTip">提示：“导出状态”会保存一份完整 .humanoit 文件，之后点“导入状态”即可原样恢复当前人偶。</p>
+        </div>
+        <div class="corner-buttons">
+          <button id="corner-help-btn" class="mini" type="button" data-i18n-title="importHelpTip2" title="查看支持导入的文件格式"><span data-i18n="importHelpBtn">导入说明</span></button>
+          <button id="corner-import" class="mini accent" type="button" data-i18n-title="importMaterialTip" title="从本机选择工程、人物数据、模型或发型文件导入"><span data-i18n="importMaterialBtn">导入素材</span></button>
+          <button id="corner-state-export" class="mini" type="button" data-i18n-title="exportStateTip" title="把当前人物完整状态保存为 .humanoit 文件"><span data-i18n="exportStateBtn">导出状态</span></button>
+          <button id="corner-state-import" class="mini" type="button" data-i18n-title="importStateTip" title="选择之前导出的 .humanoit 状态文件并恢复"><span data-i18n="importStateBtn">导入状态</span></button>
+        </div>
+        <input id="state-file" type="file" accept=".humanoit,.zip" hidden>
+      </div>
+      <!-- 左上角：细节塑形浮动滑块面板（小巧可收起；拖动滑块实时预览，不挡主体） -->
+      <section id="sculpt-panel" class="sculpt-float" aria-label="细节塑形">
+        <div class="sculpt-bar">
+          <button id="sculpt-toggle" class="sculpt-toggle" type="button" aria-expanded="false" aria-controls="sculpt-body" data-i18n-title="sculptTip" title="自由微调头颈、胸、腰腹、臀胯、腿、脸与手臂">
+            <span class="sculpt-glyph" aria-hidden="true">✦</span>
+            <span class="sculpt-title" data-i18n="sculptBtn">细节塑形</span>
+            <span class="sculpt-caret" aria-hidden="true"></span>
+          </button>
+          <span id="sculpt-status" class="sculpt-status-text" role="status"></span>
+        </div>
+        <div id="sculpt-body" class="sculpt-body" hidden>
+          <div id="sculpt-cats" class="sculpt-cats" role="tablist" aria-label="塑形部位"></div>
+          <div id="sculpt-list" class="sculpt-list" role="group" aria-label="塑形调节项"></div>
+          <div class="sculpt-foot">
+            <button id="sculpt-reset-group" class="sculpt-mini" type="button" data-i18n-title="sculptResetGroupTip" title="把本组的调节项恢复为默认值"><span data-i18n="sculptResetGroup">本组恢复</span></button>
+            <button id="sculpt-reset-all" class="sculpt-mini" type="button" data-i18n-title="sculptResetAllTip" title="把全部调节项恢复为默认值"><span data-i18n="sculptResetAll">全部恢复</span></button>
+            <button id="sculpt-done" class="sculpt-mini accent" type="button" data-i18n-title="sculptDoneTip" title="收起面板"><span data-i18n="sculptDone">收起</span></button>
+          </div>
+        </div>
+      </section>
+      <iframe id="editor" title="人偶编辑器" allow="microphone; camera; clipboard-write; autoplay"></iframe>
+    </section>
+
+    <aside id="library-pane" aria-label="模板库">
+      <button id="lib-close" class="lib-close" data-i18n-title="hide" title="收起" aria-label="收起模板库">×</button>
+      <section class="lib-block" data-kind="body">
+        <div class="lib-head"><strong data-i18n="bodyTemplates">身材模板</strong><span class="lib-axis" data-i18n="libBodyAxis">竖：身高 · 横：体型</span></div>
+        <div class="matrix" id="lib-body-matrix"></div>
+      </section>
+      <section class="lib-block" data-kind="face">
+        <div class="lib-head"><strong data-i18n="faceTemplates">脸型模板</strong><span class="lib-axis" data-i18n="libFaceAxis">竖：脸长 · 横：脸宽</span></div>
+        <div class="matrix" id="lib-face-matrix"></div>
+        <button id="btn-face-more" class="mini lib-more" type="button" data-i18n-title="faceMoreTip" title="24 款命名脸型预设：骨相与五官同步调整，一次应用、可撤销"><span data-i18n="faceMore">更多脸型 · 24 款</span></button>
+      </section>
+      <section class="lib-block" data-kind="hair">
+        <div class="lib-head"><strong data-i18n="hairTemplates">发型模板</strong><span class="lib-axis" data-i18n="libHairAxis">竖：长度 · 横：卷度</span></div>
+        <div class="matrix" id="lib-hair-matrix"></div>
+      </section>
+    </aside>
+  </main>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<!-- 导出图片 -->
+<dialog id="export-dialog" class="studio-dialog">
+  <form method="dialog">
+    <h3 data-i18n="exportImage">导出图片</h3>
+    <p class="dlg-note" data-i18n="exportImageNote">从真实人偶渲染管线导出 PNG 静帧，包含当前体型、脸型、服装与光照。</p>
+    <label class="field"><span data-i18n="exportSize">导出尺寸</span>
+      <select id="export-size"><option value="1024">1024 px</option><option value="2048" selected>2048 px</option><option value="3840">3840 px</option></select>
+    </label>
+    <label class="check"><input type="checkbox" id="export-transparent"><span data-i18n="transparentBg">透明背景（PNG Alpha）</span></label>
+    <div class="dlg-status" id="export-status"></div>
+    <div class="dlg-actions">
+      <button type="button" class="tb" data-close data-i18n="cancel">取消</button>
+      <button type="button" id="export-go" class="tb primary" data-i18n="startExport">导出 PNG</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 录制视频 -->
+<dialog id="record-dialog" class="studio-dialog">
+  <form method="dialog">
+    <h3 data-i18n="recordVideo">录制视频</h3>
+    <p class="dlg-note" data-i18n="recordNote">录制人偶展示视频：环绕旋转或静止镜头，完成后导出 WebM 文件。</p>
+    <div class="field-row">
+      <label class="field"><span data-i18n="duration">时长</span>
+        <select id="record-duration"><option value="4">4 秒</option><option value="6" selected>6 秒</option><option value="8">8 秒</option><option value="10">10 秒</option></select>
+      </label>
+      <label class="field"><span data-i18n="fps">帧率</span>
+        <select id="record-fps"><option value="24" selected>24 帧/秒</option><option value="30">30 帧/秒</option></select>
+      </label>
+    </div>
+    <label class="check"><input type="checkbox" id="record-rotate" checked><span data-i18n="rotate360">环绕人偶旋转 360°</span></label>
+    <div class="rec-progress"><progress id="record-progress" max="100" value="0"></progress><span id="record-status" data-i18n="recordReady">准备就绪</span></div>
+    <div class="dlg-actions">
+      <button type="button" class="tb" id="record-cancel" data-i18n="cancel">取消</button>
+      <button type="button" id="record-go" class="tb primary" data-i18n="startRecord">开始录制</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 设置 -->
+<dialog id="settings-dialog" class="studio-dialog">
+  <form method="dialog">
+    <h3 data-i18n="settings">设置</h3>
+    <label class="field"><span data-i18n="language">界面语言</span>
+      <select id="set-language"><option value="zh">简体中文</option><option value="en">English</option></select>
+    </label>
+    <div class="set-block">
+      <div class="set-title" data-i18n="apiTitle">AI 接口（大模型 API）</div>
+      <p class="dlg-note" data-i18n="apiNote">填写服务商、接口地址、模型与 API Key 后，可用对话框驱动人偶调整、模板套用和图片分析。</p>
+      <div class="api-row"><span class="api-status" id="api-status">—</span><button type="button" id="btn-open-ai-settings" class="tb accent" data-i18n="openApiSettings">打开 API 设置…</button></div>
+    </div>
+    <div class="set-block">
+      <div class="set-title" data-i18n="voiceTitle">语音与图片输入</div>
+      <label class="check"><input type="checkbox" id="set-voice"><span data-i18n="voiceNote">启用语音输入（使用浏览器语音识别，需联网与麦克风权限）</span></label>
+      <label class="check"><input type="checkbox" id="set-images" checked><span data-i18n="imageNote">启用图片输入（需选用支持视觉的模型）</span></label>
+    </div>
+    <div class="set-block">
+      <div class="set-title" data-i18n="exportTitle">导出</div>
+      <p class="dlg-note" data-i18n="exportNote">导出图片与视频时会弹出保存位置；在桌面版中默认建议保存到「文档 / 人偶工坊导出」。视频为 WebM 格式（VP9/VP8），可用 Edge 直接播放。</p>
+    </div>
+    <div class="dlg-actions">
+      <button type="button" class="tb primary" data-close data-i18n="done">完成</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 真实发型库：USC-HairSalon 343 款离线真实发丝发型 -->
+<dialog id="salon-dialog" class="studio-dialog salon-dialog">
+  <div class="salon-shell">
+    <header class="salon-head">
+      <div class="salon-headings">
+        <h2 data-i18n="salonTitle">真实发型库 · 343 款</h2>
+        <p data-i18n="salonSub">USC-HairSalon 官方免费发型包 · 本地离线 · 每款 6000 根真实发丝</p>
+      </div>
+      <button id="salon-close" class="salon-x" type="button" data-i18n-title="salonClose" title="关闭" aria-label="关闭">✕</button>
+    </header>
+    <div class="salon-body">
+      <section class="salon-stage">
+        <canvas id="salon-canvas"></canvas>
+        <div id="salon-loading" class="salon-loading" data-i18n="salonLoading">发型数据加载中…</div>
+        <div id="salon-error" class="salon-error" hidden></div>
+        <div class="salon-viewhint" data-i18n="salonHint">左键拖动旋转 · 滚轮缩放 · 双击复位</div>
+      </section>
+      <aside class="salon-side">
+        <div class="salon-info">
+          <div id="salon-name" class="salon-name">—</div>
+          <div id="salon-stats" class="salon-stats"></div>
+        </div>
+        <div class="salon-row">
+          <span class="salon-label" data-i18n="salonColor">发色</span>
+          <div id="salon-colors" class="salon-colors"></div>
+        </div>
+        <div class="salon-actions">
+          <button id="salon-apply" class="tb primary" type="button" data-i18n-title="salonApplyTip" title="把当前发型的长度与卷度近似映射到人偶的 8×5 发型模板"><span data-i18n="salonApply">套用近似模板</span></button>
+          <button id="salon-snapshot" class="tb accent" type="button" data-i18n-title="salonSnapshotTip" title="保存 900×1125 带标题的发型展示图（PNG）"><span data-i18n="salonSnapshot">保存发型图</span></button>
+        </div>
+        <p class="salon-note" data-i18n="salonApplyTip">人偶只支持 8×5 近似发型模板；这里 343 款真实发丝仅在本库内预览，可一键套用最接近的一格。</p>
+        <div class="salon-filters">
+          <span class="salon-label" data-i18n="salonLenLabel">长度</span>
+          <div id="salon-len-chips" class="salon-chips" role="group" aria-label="按长度筛选"></div>
+          <span class="salon-label" data-i18n="salonCurlLabel">卷度</span>
+          <div id="salon-curl-chips" class="salon-chips" role="group" aria-label="按卷度筛选"></div>
+        </div>
+        <div id="salon-count" class="salon-count"></div>
+        <div id="salon-grid" class="salon-grid" role="listbox" aria-label="真实发型款式"></div>
+      </aside>
+    </div>
+  </div>
+</dialog>
+
+  <!-- 服装库：编辑器内置 37 件真实服装中精选的 32 套场景搭配（8 大类，全离线） -->
+<dialog id="cloth-dialog" class="studio-dialog cloth-dialog">
+  <div class="cloth-shell">
+    <header class="cloth-head">
+      <div class="cloth-headings">
+        <h2 data-i18n="clothTitle">服装库 · 8 大类 32 套搭配</h2>
+        <p data-i18n="clothSub">从编辑器内置的 37 件真实版片服装中精选 · 点击即穿 · 本地离线</p>
+      </div>
+      <button id="cloth-close" class="cloth-x" type="button" data-i18n-title="clothClose" title="关闭" aria-label="关闭">✕</button>
+    </header>
+    <div id="cloth-cats" class="cloth-cats" role="tablist" aria-label="服装分类"></div>
+    <div id="cloth-grid" class="cloth-grid" role="listbox" aria-label="服装搭配"></div>
+    <div class="cloth-foot">
+      <div class="cloth-statusline">
+        <span id="cloth-current" class="cloth-current">—</span>
+        <span id="cloth-status" class="cloth-status-text" role="status"></span>
+      </div>
+      <div class="cloth-actions">
+        <button id="cloth-clear" class="tb" type="button" data-i18n-title="clothClearTip" title="移除人偶身上的全部服装层"><span data-i18n="clothClear">清除全部服装</span></button>
+        <button id="cloth-done" class="tb primary" type="button" data-i18n="clothDone">完成</button>
+      </div>
+    </div>
+    <p class="cloth-note" data-i18n="clothNote">说明：夹克、衬衫、针织衫、短裙、牛仔裤等都是编辑器内置的三维服装求解，会随身高、体型、肌肉量变化重新拟合；裙子按设计宽松悬挂、不随体型贴合。当前版本不含棉服版型，冬装以夹克 + 长袖叠穿代替。想微调配饰或袜子，也可在编辑器自身的服装面板里继续修改。</p>
+  </div>
+</dialog>
+
+<!-- 更多脸型：24 款命名面部预设（骨相 + 五官，写入编辑器原生 face.* 控制项） -->
+<dialog id="face-dialog" class="studio-dialog face-dialog">
+  <div class="face-shell">
+    <header class="face-head">
+      <div class="face-headings">
+        <h2 data-i18n="facePresetTitle">更多脸型</h2>
+        <p data-i18n="facePresetSub">24 款命名脸型预设 · 骨相与五官同步调整 · 点击即用、可撤销</p>
+      </div>
+      <button id="face-close" class="cloth-x" type="button" data-i18n-title="close" title="关闭" aria-label="关闭">✕</button>
+    </header>
+    <div id="face-cats" class="cloth-cats face-cats" role="tablist" aria-label="脸型分类"></div>
+    <div id="face-grid" class="face-grid" role="listbox" aria-label="脸型预设"></div>
+    <div class="face-foot">
+      <span id="face-status" class="cloth-status-text" role="status"></span>
+      <button id="face-done" class="tb primary" type="button" data-i18n="clothDone">完成</button>
+    </div>
+  </div>
+</dialog>
+
+<script type="module" src="./src/studio-app/main.js"></script>
+</body>
+</html>

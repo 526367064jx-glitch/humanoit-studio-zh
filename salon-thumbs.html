@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>真实发型库 · 缩略图烘焙</title>
+<style>
+  html,body{margin:0;background:#17120e}
+  #c{display:block;width:216px;height:270px}
+</style>
+</head>
+<body>
+<canvas id="c" width="216" height="270"></canvas>
+<script type="module">
+// 仅用于离线烘焙 343 款发型缩略图（desktop/salon-thumbs.cjs 调用），不进入生产构建。
+import {SalonView, loadSalonIndex, loadHair, SALON_BASE} from './src/studio-app/salon.js'
+const canvas = document.getElementById('c')
+// 暖米色影棚底：黑发/深棕发在深色界面里也能看清轮廓（与发型库弹窗的画布底色一致）
+const view = new SalonView(canvas, {interactive: false, pixelRatio: 1, background: 0xd3c2ab})
+const index = await loadSalonIndex(SALON_BASE)
+window.__salonThumb = {
+  index,
+  count: index.styles.length,
+  async render(id, color = 'black') {
+    const style = index.styles.find(s => s.id === Number(id))
+    if (!style) throw new Error('unknown style ' + id)
+    const hair = await loadHair(style, SALON_BASE, 3)
+    view.setHair(hair, color)
+    view.render()
+    return canvas.toDataURL('image/jpeg', 0.84)
+  }
+}
+window.__salonThumbReady = true
+</script>
+</body>
+</html>

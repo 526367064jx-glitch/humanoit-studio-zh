@@ -1,0 +1,71 @@
+﻿// 探针（复现基础 E2E 的顺序）：套用身材/脸型/发型模板后，右键旋转、左键平移、重置视角，观察相机与截图。
+const path = require('path')
+const { chromium } = require(path.join(process.cwd(), 'node_modules/playwright-core'))
+const BASE = process.env.BASE || 'http://127.0.0.1:5848'
+const sleep = ms => new Promise(r => setTimeout(r, ms))
+;(async () => {
+  const browser = await chromium.launch({ channel: 'chromium', headless: true, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage()
+  const errs = []; page.on('pageerror', e => errs.push(String(e)))
+  await page.goto(BASE + '/studio.html', { waitUntil: 'domcontentloaded' })
+  await page.waitForFunction(() => window.__studio && window.__studio.state && window.__studio.state.ready === true && window.__studio.bridge()?.ready(), null, { timeout: 180000 })
+  await sleep(1500)
+  const frameDoc = async (fn, arg) => page.evaluate(({ fn, arg }) => (0, eval)('(' + fn + ')')(document.querySelector('#editor').contentWindow, arg), { fn: fn.toString(), arg })
+  const view = () => frameDoc(w => w.__humanoitStudio.view())
+  const fmt = v => ({ az: +(v.azimuth * 180 / Math.PI).toFixed(2), polar: +(v.polar * 180 / Math.PI).toFixed(2), dist: +v.distance.toFixed(3) })
+  const picks = await page.evaluate(() => {
+    const cat = window.__studio.state.catalog, hair = window.__studio.state.hair
+    const body = cat.body.templates.find(t => t.row === 4 && t.col === 4), face = cat.face.templates.find(t => t.row === 4 && t.col === 4)
+    const ht = hair.templates.find(t => t.row === hair.rows[4].id && t.col === hair.cols[2].id)
+    return { body: body.id, face: face.id, hair: ht.id }
+  })
+  const vStart = await view(); console.log('Vstart', JSON.stringify(fmt(vStart)))
+  await page.evaluate(id => document.querySelector('.matrix[data-kind="body"] .cell[data-id="' + id + '"]').click(), picks.body)
+  await page.waitForFunction(id => window.__studio.state.bodyId === id && window.__studio.state.applying === false, picks.body, { timeout: 40000 }); await sleep(900)
+  console.log('V after body', JSON.stringify(fmt(await view())))
+  await page.evaluate(id => document.querySelector('.matrix[data-kind="face"] .cell[data-id="' + id + '"]').click(), picks.face)
+  await page.waitForFunction(id => window.__studio.state.faceId === id && window.__studio.state.applying === false, picks.face, { timeout: 40000 }); await sleep(700)
+  console.log('V after face', JSON.stringify(fmt(await view())))
+  await page.evaluate(id => document.querySelector('.matrix[data-kind="hair"] .hair-cell[data-id="' + id + '"]').click(), picks.hair)
+  await page.waitForFunction(id => window.__studio.state.hairId === id && window.__studio.state.applying === false, picks.hair, { timeout: 60000 }); await sleep(1000)
+  console.log('V after hair', JSON.stringify(fmt(await view())))
+  // --- 复现 E2E 第 4 段：previewImage / 截图 / 身高滑块 / 撤销 / 重做 / 撤销 ---
+  console.log('V after previewImage', JSON.stringify(fmt(await view())), 'buffer=' + await page.evaluate(() => window.__studio.bridge().previewImage(420).length))
+  console.log('V +previewImage', JSON.stringify(fmt(await view())))
+  try { await page.screenshot({ path: path.join(__dirname, '.qa-shots', 'probe-reset-pre.png'), timeout: 60000 }); console.log('screenshot(pre) OK') } catch (e) { console.log('screenshot(pre) FAIL: ' + e.message.split('\n')[0]) }
+  console.log('V +preShot', JSON.stringify(fmt(await view())))
+  await page.evaluate(() => { const el = document.querySelector('#attr-height'); el.value = '171'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })) })
+  await page.waitForFunction(() => { const c = window.__studio.bridge().controls(['body.0']); return c && Math.abs(c['body.0'] - 171) < 0.006 && window.__studio.state.applying === false }, null, { timeout: 40000 }); await sleep(400)
+  console.log('V +slider', JSON.stringify(fmt(await view())))
+  await page.click('#btn-undo'); await page.waitForFunction(() => { const c = window.__studio.bridge().controls(['body.0']); return c && Math.abs(c['body.0'] - 186) < 0.006 && window.__studio.state.applying === false }, null, { timeout: 40000 }); await sleep(500)
+  console.log('V +undo', JSON.stringify(fmt(await view())))
+  await page.click('#btn-redo'); await page.waitForFunction(() => { const c = window.__studio.bridge().controls(['body.0']); return c && Math.abs(c['body.0'] - 171) < 0.006 && window.__studio.state.applying === false }, null, { timeout: 40000 }); await sleep(300)
+  console.log('V +redo', JSON.stringify(fmt(await view())))
+  await page.click('#btn-undo'); await page.waitForFunction(() => { const c = window.__studio.bridge().controls(['body.0']); return c && Math.abs(c['body.0'] - 186) < 0.006 && window.__studio.state.applying === false }, null, { timeout: 40000 }); await sleep(500)
+  console.log('V +undo2', JSON.stringify(fmt(await view())))
+  const edBox = await page.evaluate(() => { const b = document.querySelector('#editor').getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height } })
+  const cx = Math.round(edBox.x + edBox.w * 0.5), cy = Math.round(edBox.y + edBox.h * 0.52)
+  const v0 = await view()
+  await page.mouse.move(cx, cy); await page.mouse.down({ button: 'right' })
+  for (let s = 1; s <= 14; s++) { await page.mouse.move(cx + Math.round(s * 9), cy + Math.round(s * 1), { steps: 1 }); await sleep(25) }
+  await page.mouse.up({ button: 'right' }); await sleep(400)
+  const v1 = await view()
+  await page.mouse.move(cx, cy); await page.mouse.down({ button: 'left' })
+  for (let s = 1; s <= 12; s++) { await page.mouse.move(cx - Math.round(s * 6), cy + Math.round(s * 2), { steps: 1 }); await sleep(25) }
+  await page.mouse.up({ button: 'left' }); await sleep(400)
+  const v2 = await view()
+  await page.click('#btn-reset-view')
+  await sleep(150); const v3 = await view()
+  await sleep(900); const v4 = await view()
+  const d = (a, b) => ({ dAzDeg: +(Math.abs(a.azimuth - b.azimuth) * 180 / Math.PI).toFixed(3), dPolarDeg: +(Math.abs(a.polar - b.polar) * 180 / Math.PI).toFixed(3), dDist: +Math.abs(a.distance - b.distance).toFixed(4) })
+  console.log('V0', JSON.stringify(fmt(v0)))
+  console.log('V1 right-drag', JSON.stringify(fmt(v1)))
+  console.log('V2 left-drag ', JSON.stringify(fmt(v2)))
+  console.log('V3 reset+150ms', JSON.stringify(fmt(v3)), JSON.stringify(d(v3, v0)))
+  console.log('V4 reset+1050ms', JSON.stringify(fmt(v4)), JSON.stringify(d(v4, v0)))
+  
+  try { await page.screenshot({ path: path.join(__dirname, '.qa-shots', 'probe-reset.png'), timeout: 60000 }); console.log('screenshot OK') } catch (e) { console.log('screenshot FAIL: ' + e.message.split('\n')[0]) }
+  console.log('errors', JSON.stringify(errs))
+  await browser.close()
+})().catch(e => { console.error('ERR', e); process.exit(2) })
+
