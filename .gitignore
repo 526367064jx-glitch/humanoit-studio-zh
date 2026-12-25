@@ -212,6 +212,9 @@ leg-widths.json
 *.fmr
 *.fmo
 
+# Locally baked salon hair library (193 MB, generated from hairstyles.zip)
+/public/salon/
+
 # Desktop builds, caches and QA artifacts (exclude from Git: >100 MB GitHub file limit)
 *.exe
 /desktop/.cache/
