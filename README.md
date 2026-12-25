@@ -1,5 +1,12 @@
 # 人偶工坊 · Humanoit Studio
 
+> ### ⬇️ 想直接使用？请下载完整可运行桌面版（298.6 MB，解压双击即用）
+> **[下载 人偶工坊完整桌面版 ZIP（Windows x64）](https://github.com/526367064jx-glitch/humanoit-studio-zh/releases/download/v1.0.0-zh/Humanoit-Studio-Windows-Full.zip)** · [Release 页面与说明](https://github.com/526367064jx-glitch/humanoit-studio-zh/releases/tag/v1.0.0-zh)
+>
+> 内含 `人偶工坊.exe`（自带 .NET 8 / Node / 编辑器 / 中文工作台）、`使用说明.txt`、`版本信息.txt`，无需安装开发环境。首次启动按界面提示联网获取约 186 MB 官方角色数据即可开始创作。
+>
+> **注意**：点 GitHub 页面的「Code → Download ZIP」下载的是约 20 MB 的**源码包**，需要 Node.js 与命令行配置，不能直接双击运行；普通使用者请务必下载上面的完整桌面版。
+
 > **在浏览器或单文件桌面程序里，把一名 3D 人体模特从身高、骨架、五官、发型、服装一直捏到可导出、可动画、可被 AI 助手接管的完整创作工具。**
 
 本仓库是基于开源项目 [Humanoit](https://humanoit.dev/)（MIT，原作者 Avetis Zakharyan）构建的**中文增强版独立仓库**：在原版参数化 3D 人偶编辑器之上，补齐了全中文单文件桌面版、25×25 身材/脸型模板矩阵、36 款一键发型、图片/语音输入的 AI 助手、离线逐帧视频录制与完整的中文工程文档。
